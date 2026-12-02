@@ -1,0 +1,74 @@
+use <prelude.kav>
+use <list.kav> as list
+use <stralloc.kav> as sa
+use <buffer.kav> as buffer
+use <fs.kav> as fs
+use <result.kav> as res
+use <int.kav> as int
+use <map.kav> as map
+use <pair.kav> as pair
+
+fn parseloop(s: !sa::Stralloc, i: int, acc: int) -> int {
+    val digit = sa::at(s, i)
+    if digit > '9' || digit < '0' then
+        acc
+    else
+        parseloop(s, i + 1, acc * 10 + digit - '0')
+}
+
+pub fn parseint(s: !sa::Stralloc) -> int {
+    parseloop(s, 0, 0)
+}
+
+fn readloop[m: nat](r: buffer::Reader, line: sa::Stralloc, acc: list::List[int, m]) -> [k: nat] list::List[int, k] {
+    val (r, line, found) = buffer::getln(r, line, '\n')
+    if found == 0 then {
+        val _ = sa::free(line)
+        val _ = buffer::release(r)
+        acc
+    } else {
+        val n = parseint(line)
+        readloop(r, line, list::Cons(n, acc))
+    }
+}
+
+fn readfile(w: World, file: cstr) -> (World, sa::Stralloc) {
+    case fs::openread(w, file) of{
+    | ~Err(_) => sa::new(0)
+    | ~Ok(f) => {
+        val (r, s, _) =
+            buffer::fromfile(file)
+            |> buffer::getln(sa::new(0), '\0')
+        val _ = buffer::close(r)
+        (w, s)
+    }
+    }
+}
+
+pub fn readints(r: buffer::Reader) -> [k: nat] list::List[int, k] {
+    list::reverse(readloop(r, sa::new(32), list::Nil))
+}
+
+fn main(w: World) -> World  {
+    case fs::openread(w, "input.txt") of {
+    | ~res::Err(_) => w
+    | ~res::Ok(f) => {
+        val leastcommon =
+            readints(buffer::fromfile(f))
+            |> list::map(fn(n: int) -> (int, int) { (n, 1) })
+            |> map::oflistwith(int::sub, fn(k: int, n: int, m: int) -> int { n + m })
+            |> map::tolist()
+            |> list::sort(fn(n: !(int, int), m: !(int, int)) -> int {
+                pair::snd(m) - pair::snd(n)
+            })
+            |> list::map(fn(p: (int, int)) -> int { val (n, _) = p n })
+            |> list::take(3)
+        val _ =
+            buffer::stdout(w)
+            |> buffer::putnum(list::product(leastcommon))
+            |> buffer::close()
+        val _ = list::free(leastcommon)
+        w
+    }
+    }
+}
