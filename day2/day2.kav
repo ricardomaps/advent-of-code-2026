@@ -1,0 +1,51 @@
+use <fs.kav> as fs
+use <result.kav> as res
+use <buffer.kav> as buf
+use <stralloc.kav> as sa
+use <maybe.kav> as maybe
+
+fn pos(c: int) -> maybe::Maybe[int] {
+    case c of {
+    | 'r' => maybe::Some(0) | 'o' => maybe::Some(1) | 'y' => maybe::Some(2) | 'g' => maybe::Some(3) | 'b' => maybe::Some(4) | 'v' => maybe::Some(5) | _ => maybe::None
+    }
+}
+
+fn mod(x: int, y: int) -> int {
+    ((x % y) + y) % y
+}
+
+fn distance(cur: int, next: int) -> int {
+    case (pos(cur), pos(next)) of {
+    | ~(maybe::Some(x), maybe::Some(y)) => {
+        val dist = mod(x - y, 6)
+        if dist == 0 then 6 else dist
+    }
+    | (x, y) => {
+        val _ = maybe::free(x)
+        val _ = maybe::free(y)
+        0
+    }
+    }
+}
+
+fn loop(sa: !sa::Stralloc, i: int, cur: int, acc: int) -> int {
+    val next = sa::at(sa, i)
+    if next < 0 then acc
+    else loop(sa, i + 1 , next, acc + distance(cur, next))
+}
+
+fn main(w: World) -> World {
+    case fs::openread(w, "input.txt") of {
+    | ~res::Err(_) => w
+    | ~res::Ok(f) => {
+        val (r, input, _) = buf::fromfile(f) |> buf::getln(sa::new(128), '\n')
+        val _ = buf::release(r)
+        val _ =
+            buf::stdout(w)
+            |> buf::putnum(loop(input, 0, 'r', 0))
+            |> buf::close()
+        val _ = sa::free(input)
+        w
+    }
+    }
+}
